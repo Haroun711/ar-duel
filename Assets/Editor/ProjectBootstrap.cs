@@ -192,22 +192,50 @@ namespace ARDuel.EditorTools
         static void EnsureShadersIncluded()
         {
             // Materials are created at runtime with Shader.Find, so the shaders have to survive
-            // the build's shader stripping.
-            string[] wanted =
-            {
-                "Standard", "Unlit/Color", "Sprites/Default", "UI/Default",
-                "Universal Render Pipeline/Lit", "Universal Render Pipeline/Unlit"
-            };
+            // the build's shader stripping. They are added to the Graphics settings asset, which
+            // only exposes its list through serialized properties.
+            string[] wanted = { "Standard", "Unlit/Color", "Sprites/Default", "UI/Default" };
 
-            var shaders = new System.Collections.Generic.List<Shader>(GraphicsSettings.alwaysIncludedShaders);
-            for (int i = 0; i < wanted.Length; i++)
+            try
             {
-                Shader shader = Shader.Find(wanted[i]);
-                if (shader != null && !shaders.Contains(shader)) shaders.Add(shader);
+                UnityEngine.Object[] assets = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/GraphicsSettings.asset");
+                if (assets == null || assets.Length == 0)
+                {
+                    Debug.LogWarning("[ARDuel] Could not open the Graphics settings asset.");
+                    return;
+                }
+
+                var settings = new SerializedObject(assets[0]);
+                SerializedProperty list = settings.FindProperty("m_AlwaysIncludedShaders");
+                if (list == null)
+                {
+                    Debug.LogWarning("[ARDuel] m_AlwaysIncludedShaders was not found.");
+                    return;
+                }
+
+                var have = new System.Collections.Generic.HashSet<UnityEngine.Object>();
+                for (int i = 0; i < list.arraySize; i++)
+                {
+                    have.Add(list.GetArrayElementAtIndex(i).objectReferenceValue);
+                }
+
+                for (int i = 0; i < wanted.Length; i++)
+                {
+                    Shader shader = Shader.Find(wanted[i]);
+                    if (shader == null || have.Contains(shader)) continue;
+                    list.InsertArrayElementAtIndex(list.arraySize);
+                    list.GetArrayElementAtIndex(list.arraySize - 1).objectReferenceValue = shader;
+                    have.Add(shader);
+                }
+
+                settings.ApplyModifiedProperties();
+                AssetDatabase.SaveAssets();
+                Debug.Log("[ARDuel] Always-included shaders: " + list.arraySize);
             }
-
-            GraphicsSettings.alwaysIncludedShaders = shaders.ToArray();
-            Debug.Log("[ARDuel] Always-included shaders: " + shaders.Count);
+            catch (Exception exception)
+            {
+                Debug.LogWarning("[ARDuel] Could not add the shaders to the always-included list: " + exception.Message);
+            }
         }
 
         static void ConfigureXrLoaders()
