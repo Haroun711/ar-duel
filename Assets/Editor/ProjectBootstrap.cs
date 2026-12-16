@@ -84,6 +84,10 @@ namespace ARDuel.EditorTools
             PlayerSettings.Android.forceInternetPermission = true;
             PlayerSettings.Android.bundleVersionCode = 1;
 
+            // ARCore refuses to build with Vulkan enabled, so Android renders on OpenGL ES 3 only.
+            PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
+            PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.OpenGLES3 });
+
             PlayerSettings.iOS.targetOSVersionString = "13.0";
             PlayerSettings.iOS.cameraUsageDescription = "AR Duel uses the camera to see the room and place the game in it.";
 
