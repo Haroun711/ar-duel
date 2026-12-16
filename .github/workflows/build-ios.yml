@@ -1,0 +1,57 @@
+name: Build iOS Xcode project
+
+# Produces an Xcode project, not an installable app. Turning it into an app for an
+# iPhone needs a Mac with Xcode and an Apple Developer account. Run it by hand from
+# the Actions tab when you get to that point.
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build Xcode project
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+          fetch-depth: 0
+
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: false
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: false
+          swap-storage: false
+
+      - name: Cache Unity Library
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-iOS-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: |
+            Library-iOS-
+
+      - name: Build with Unity
+        uses: game-ci/unity-builder@v6
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: iOS
+          buildMethod: ARDuel.EditorTools.CIBuild.BuildIOS
+          versioning: None
+
+      - name: Upload Xcode project
+        uses: actions/upload-artifact@v4
+        with:
+          name: ARDuel-Xcode-project
+          path: build/iOS
+          if-no-files-found: warn
+          retention-days: 14
