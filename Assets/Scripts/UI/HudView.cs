@@ -3,6 +3,7 @@ using UnityEngine.UI;
 using ARDuel.Bootstrap;
 using ARDuel.Core;
 using ARDuel.Net;
+using NetworkPlayer = ARDuel.Net.NetworkPlayer;
 
 namespace ARDuel.UI
 {

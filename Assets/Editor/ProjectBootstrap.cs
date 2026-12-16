@@ -9,6 +9,7 @@ using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 using ARDuel.Bootstrap;
 using ARDuel.Net;
+using NetworkPlayer = ARDuel.Net.NetworkPlayer;
 using ARDuel.Player;
 using ARDuel.Weapons;
 

@@ -46,14 +46,9 @@ namespace ARDuel.Net
             Manager.NetworkConfig.EnableSceneManagement = false;
             Manager.NetworkConfig.ConnectionApproval = false;
 
-            if (Manager.NetworkConfig.Prefabs == null)
-            {
-                Manager.NetworkConfig.Prefabs = new System.Collections.Generic.List<NetworkPrefab>();
-            }
-
             if (sessionPrefab != null && sessionPrefab.GetComponent<NetworkObject>() != null)
             {
-                Manager.NetworkConfig.Prefabs.Add(new NetworkPrefab { Prefab = sessionPrefab });
+                Manager.AddNetworkPrefab(sessionPrefab);
             }
 
             Manager.OnClientConnectedCallback += HandleClientConnected;
