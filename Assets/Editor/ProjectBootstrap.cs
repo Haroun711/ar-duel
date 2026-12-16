@@ -177,63 +177,37 @@ namespace ARDuel.EditorTools
 
         static void ConfigureRenderPipeline()
         {
-            try
-            {
-                Type rendererDataType = FindType("UnityEngine.Rendering.Universal.UniversalRendererData");
-                Type pipelineType = FindType("UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset");
-                if (rendererDataType == null || pipelineType == null)
-                {
-                    Debug.LogWarning("[ARDuel] URP types not found, the project will render with the built-in pipeline.");
-                    return;
-                }
+            // The AR camera background is what draws the phone's camera feed behind the game.
+            // In URP that only works when the renderer asset carries an ARBackgroundRendererFeature,
+            // which cannot be created reliably from a script at build time. The built-in pipeline
+            // draws the feed with a camera command buffer and needs no extra setup, so the project
+            // stays on the built-in pipeline.
+            GraphicsSettings.defaultRenderPipeline = null;
+            QualitySettings.renderPipeline = null;
+            Debug.Log("[ARDuel] Using the built-in render pipeline so the AR camera background renders.");
 
-                string rendererPath = SettingsFolder + "/ARDuelRenderer.asset";
-                string pipelinePath = SettingsFolder + "/ARDuelPipeline.asset";
-
-                var rendererData = AssetDatabase.LoadAssetAtPath(rendererPath, rendererDataType) as ScriptableObject;
-                if (rendererData == null)
-                {
-                    rendererData = ScriptableObject.CreateInstance(rendererDataType);
-                    AssetDatabase.CreateAsset(rendererData, rendererPath);
-                }
-
-                var pipeline = AssetDatabase.LoadAssetAtPath(pipelinePath, pipelineType) as RenderPipelineAsset;
-                if (pipeline == null)
-                {
-                    MethodInfo create = FindStaticCreate(pipelineType, rendererDataType);
-                    if (create != null) pipeline = create.Invoke(null, new object[] { rendererData }) as RenderPipelineAsset;
-                    if (pipeline == null) pipeline = ScriptableObject.CreateInstance(pipelineType) as RenderPipelineAsset;
-                    if (pipeline != null) AssetDatabase.CreateAsset(pipeline, pipelinePath);
-                }
-
-                if (pipeline == null)
-                {
-                    Debug.LogWarning("[ARDuel] Could not create a URP asset, the project will render with the built-in pipeline.");
-                    return;
-                }
-
-                GraphicsSettings.defaultRenderPipeline = pipeline;
-                QualitySettings.renderPipeline = pipeline;
-                Debug.Log("[ARDuel] URP asset assigned: " + pipelinePath);
-            }
-            catch (Exception exception)
-            {
-                Debug.LogWarning("[ARDuel] URP setup failed, continuing with the built-in pipeline: " + exception.Message);
-            }
+            EnsureShadersIncluded();
         }
 
-        static MethodInfo FindStaticCreate(Type type, Type parameterType)
+        static void EnsureShadersIncluded()
         {
-            MethodInfo[] methods = type.GetMethods(BindingFlags.Public | BindingFlags.Static);
-            for (int i = 0; i < methods.Length; i++)
+            // Materials are created at runtime with Shader.Find, so the shaders have to survive
+            // the build's shader stripping.
+            string[] wanted =
             {
-                MethodInfo method = methods[i];
-                if (method.Name != "Create") continue;
-                ParameterInfo[] parameters = method.GetParameters();
-                if (parameters.Length != 1) continue;
-                if (parameters[0].ParameterType.IsAssignableFrom(parameterType)) return method;
+                "Standard", "Unlit/Color", "Sprites/Default", "UI/Default",
+                "Universal Render Pipeline/Lit", "Universal Render Pipeline/Unlit"
+            };
+
+            var shaders = new System.Collections.Generic.List<Shader>(GraphicsSettings.alwaysIncludedShaders);
+            for (int i = 0; i < wanted.Length; i++)
+            {
+                Shader shader = Shader.Find(wanted[i]);
+                if (shader != null && !shaders.Contains(shader)) shaders.Add(shader);
             }
-            return null;
+
+            GraphicsSettings.alwaysIncludedShaders = shaders.ToArray();
+            Debug.Log("[ARDuel] Always-included shaders: " + shaders.Count);
         }
 
         static void ConfigureXrLoaders()

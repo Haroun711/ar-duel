@@ -67,6 +67,8 @@ namespace ARDuel.Bootstrap
             Hud = gameObject.AddComponent<HudView>();
             Hud.Build(canvas.transform);
 
+            ArStatusOverlay.Create(transform);
+
             Phase = AppPhase.Placing;
             Lobby.ShowPlacing();
 

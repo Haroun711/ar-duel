@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.XR.ARFoundation;
 using ARDuel.AR;
 using ARDuel.Core;
@@ -50,9 +51,9 @@ namespace ARDuel.Bootstrap
 
         public static Material MakeLitMaterial(Color color)
         {
-            Shader shader = Shader.Find("Universal Render Pipeline/Lit");
-            if (shader == null) shader = Shader.Find("Standard");
-            if (shader == null) shader = Shader.Find("Legacy Shaders/Diffuse");
+            Shader shader = GraphicsSettings.currentRenderPipeline == null
+                ? FindFirst("Standard", "Legacy Shaders/Diffuse", "Universal Render Pipeline/Lit")
+                : FindFirst("Universal Render Pipeline/Lit", "Standard");
 
             var material = new Material(shader);
             material.name = "ARDuelLit";
@@ -66,9 +67,9 @@ namespace ARDuel.Bootstrap
 
         public static Material MakeUnlitMaterial(Color color)
         {
-            Shader shader = Shader.Find("Universal Render Pipeline/Unlit");
-            if (shader == null) shader = Shader.Find("Unlit/Color");
-            if (shader == null) shader = Shader.Find("Sprites/Default");
+            Shader shader = GraphicsSettings.currentRenderPipeline == null
+                ? FindFirst("Unlit/Color", "Sprites/Default", "Universal Render Pipeline/Unlit")
+                : FindFirst("Universal Render Pipeline/Unlit", "Unlit/Color", "Sprites/Default");
 
             var material = new Material(shader);
             material.name = "ARDuelUnlit";
@@ -76,6 +77,16 @@ namespace ARDuel.Bootstrap
             if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", color);
             if (material.HasProperty("_Color")) material.SetColor("_Color", color);
             return material;
+        }
+
+        static Shader FindFirst(params string[] names)
+        {
+            for (int i = 0; i < names.Length; i++)
+            {
+                Shader shader = Shader.Find(names[i]);
+                if (shader != null) return shader;
+            }
+            return null;
         }
 
         public static Color TeamColor(int team)
