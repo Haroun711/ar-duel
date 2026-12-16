@@ -1,6 +1,14 @@
 name: Build Android APK
 
-# Builds the APK in the cloud. Nothing needs to be installed on your computer.
+# Builds the APK in the cloud on GitHub's runners. Nothing is installed on your computer.
+#
+# Why this does not use game-ci/unity-builder directly: unity-builder needs a Unity
+# license file (.ulf) for a Personal account, and that file is normally produced by
+# Unity Hub on a desktop. Instead, this job activates the Personal license inside the
+# same container that runs the build, using the licensing client that ships with the
+# editor, then builds with the editor in batch mode. The license is bound to the
+# machine that created it, so activation and build must stay in one container.
+
 on:
   push:
     branches: [main, master]
@@ -14,7 +22,7 @@ jobs:
   build:
     name: Build APK
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 180
 
     steps:
       - name: Checkout
@@ -33,25 +41,43 @@ jobs:
           large-packages: false
           swap-storage: false
 
-      - name: Cache Unity Library
-        uses: actions/cache@v4
-        with:
-          path: Library
-          key: Library-Android-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
-          restore-keys: |
-            Library-Android-
-
-      - name: Build with Unity
-        uses: game-ci/unity-builder@v6
+      - name: Build APK
         env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-        with:
-          targetPlatform: Android
-          androidExportType: androidPackage
-          buildMethod: ARDuel.EditorTools.CIBuild.BuildAndroid
-          versioning: None
+        run: |
+          set -euo pipefail
+          mkdir -p build/Android
+          touch build/unity-android.log
+          docker run --rm --name arduel-build \
+            -e UNITY_EMAIL -e UNITY_PASSWORD \
+            -v "$GITHUB_WORKSPACE":/project \
+            -w /project \
+            --entrypoint bash \
+            unityci/editor:2022.3.62f2-android-4 -c '
+              set -euo pipefail
+              echo "== locating the Unity licensing client =="
+              LC="$(find /opt/unity -name "Unity.Licensing.Client" -type f 2>/dev/null | head -1 || true)"
+              if [ -z "$LC" ]; then
+                echo "client not under /opt/unity, searching the whole image"
+                LC="$(find / -name "Unity.Licensing.Client" -type f 2>/dev/null | head -1 || true)"
+              fi
+              echo "licensing client: ${LC:-NOT FOUND}"
+              if [ -z "$LC" ]; then exit 1; fi
+              echo "== activating the Unity Personal license =="
+              "$LC" --activate-ulf --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" --include-personal \
+                || "$LC" --activate-ulf --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD"
+              ls -la "$HOME/.local/share/unity3d/Unity/" || true
+              echo "== building the APK =="
+              unity-editor -batchmode -nographics -quit \
+                -projectPath /project \
+                -executeMethod ARDuel.EditorTools.CIBuild.BuildAndroid \
+                -logFile /project/build/unity-android.log
+            '
+
+      - name: Show the end of the Unity log
+        if: always()
+        run: tail -n 250 build/unity-android.log || true
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -60,3 +86,12 @@ jobs:
           path: build/Android/**/*.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Upload Unity log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unity-log
+          path: build/unity-android.log
+          if-no-files-found: warn
+          retention-days: 7

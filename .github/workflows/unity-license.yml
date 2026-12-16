@@ -1,70 +1,44 @@
-name: Unity license
+name: Unity license check
 
-# Two jobs, both started by hand from the Actions tab.
-#
-# 1. license-check - starts Unity in the cloud with your secrets to prove the
-#                    license works. This is the activation step, and it needs no
-#                    Unity install on your computer.
-# 2. alf           - optional, best effort. Asks Unity for a license request file
-#                    (.alf). Only useful for a paid Unity subscription that still
-#                    accepts the manual activation route.
+# Starts by hand from the Actions tab. Proves the Unity account and password in the
+# repository secrets can activate a license, without building anything. If this job is
+# green, the Android build job will get past licensing.
+
 on:
   workflow_dispatch:
-    inputs:
-      job:
-        description: "What to run"
-        required: true
-        default: license-check
-        type: choice
-        options:
-          - license-check
-          - alf
-          - both
 
 jobs:
   license-check:
     name: Check the Unity license
-    if: ${{ github.event.inputs.job == 'license-check' || github.event.inputs.job == 'both' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Start Unity with your license
-        uses: game-ci/unity-builder@v6
+      - name: Activate and report
         env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-        with:
-          targetPlatform: Android
-          buildMethod: ARDuel.EditorTools.CIBuild.LicenseCheck
-          versioning: None
-
-  alf:
-    name: Generate a license request file (.alf)
-    if: ${{ github.event.inputs.job == 'alf' || github.event.inputs.job == 'both' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Ask Unity for an activation request file
         run: |
-          mkdir -p license-request
-          docker run --rm --entrypoint unity-editor \
-            -v "$PWD":/project -w /project \
-            unityci/editor:2022.3.62f2-android-4 \
-            -batchmode -nographics -logFile - -createManualActivationFile -quit || true
-          find . -maxdepth 2 -name '*.alf' -print
-
-      - name: Upload the request file
-        uses: actions/upload-artifact@v4
-        with:
-          name: unity-activation-request
-          path: "**/*.alf"
-          if-no-files-found: warn
+          set -euo pipefail
+          docker run --rm \
+            -e UNITY_EMAIL -e UNITY_PASSWORD \
+            -v "$GITHUB_WORKSPACE":/project \
+            -w /project \
+            --entrypoint bash \
+            unityci/editor:2022.3.62f2-android-4 -c '
+              set -euo pipefail
+              LC="$(find /opt/unity -name "Unity.Licensing.Client" -type f 2>/dev/null | head -1 || true)"
+              if [ -z "$LC" ]; then LC="$(find / -name "Unity.Licensing.Client" -type f 2>/dev/null | head -1 || true)"; fi
+              echo "licensing client: ${LC:-NOT FOUND}"
+              if [ -z "$LC" ]; then exit 1; fi
+              "$LC" --activate-ulf --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" --include-personal \
+                || "$LC" --activate-ulf --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD"
+              ls -la "$HOME/.local/share/unity3d/Unity/" || true
+              echo "== starting the editor to prove the license works =="
+              unity-editor -batchmode -nographics -quit \
+                -projectPath /project \
+                -executeMethod ARDuel.EditorTools.CIBuild.LicenseCheck \
+                -logFile - | tail -n 80
+            '
