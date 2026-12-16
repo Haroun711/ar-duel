@@ -3,6 +3,7 @@ using ARDuel.Core;
 using ARDuel.Bootstrap;
 using ARDuel.Net;
 using ARDuel.Weapons;
+using NetworkPlayer = ARDuel.Net.NetworkPlayer;
 
 namespace ARDuel.Player
 {

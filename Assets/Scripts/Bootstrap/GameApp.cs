@@ -6,6 +6,7 @@ using ARDuel.Core;
 using ARDuel.Gameplay;
 using ARDuel.Net;
 using ARDuel.UI;
+using NetworkPlayer = ARDuel.Net.NetworkPlayer;
 
 namespace ARDuel.Bootstrap
 {
