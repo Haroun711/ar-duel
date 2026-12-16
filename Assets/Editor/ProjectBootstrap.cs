@@ -4,6 +4,9 @@ using System.Reflection;
 using Unity.Netcode;
 using UnityEditor;
 using UnityEditor.SceneManagement;
+using UnityEditor.XR.Management;
+using UnityEditor.XR.Management.Metadata;
+using UnityEngine.XR.Management;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
@@ -231,69 +234,36 @@ namespace ARDuel.EditorTools
 
         static void ConfigureXrLoaders()
         {
-            AssignXrLoader("UnityEngine.XR.ARCore.ARCoreLoader", BuildTargetGroup.Android);
-            AssignXrLoader("UnityEngine.XR.ARKit.ARKitLoader", BuildTargetGroup.iOS);
+            XRGeneralSettingsPerBuildTarget perTarget = null;
+            if (!EditorBuildSettings.TryGetConfigObject(XRGeneralSettings.k_SettingsKey, out perTarget) || perTarget == null)
+            {
+                EnsureFolder("Assets/XR");
+                perTarget = ScriptableObject.CreateInstance<XRGeneralSettingsPerBuildTarget>();
+                AssetDatabase.CreateAsset(perTarget, "Assets/XR/XRGeneralSettingsPerBuildTarget.asset");
+                EditorBuildSettings.AddConfigObject(XRGeneralSettings.k_SettingsKey, perTarget, true);
+                Debug.Log("[ARDuel] Created the XR settings asset.");
+            }
+
+            AssignXrLoader(perTarget, BuildTargetGroup.Android, "UnityEngine.XR.ARCore.ARCoreLoader");
+            AssignXrLoader(perTarget, BuildTargetGroup.iOS, "UnityEngine.XR.ARKit.ARKitLoader");
+            AssetDatabase.SaveAssets();
         }
 
-        static void AssignXrLoader(string loaderTypeName, BuildTargetGroup group)
+        static void AssignXrLoader(XRGeneralSettingsPerBuildTarget perTarget, BuildTargetGroup group, string loaderTypeName)
         {
             try
             {
-                Type perTargetType = FindType("UnityEditor.XR.Management.XRGeneralSettingsPerBuildTarget");
-                Type settingsType = FindType("UnityEngine.XR.Management.XRGeneralSettings");
-                Type storeType = FindType("UnityEditor.XR.Management.Metadata.XRPackageMetadataStore");
-                if (perTargetType == null || settingsType == null || storeType == null)
+                if (!perTarget.HasSettingsForBuildTarget(group)) perTarget.CreateDefaultSettingsForBuildTarget(group);
+                if (!perTarget.HasManagerSettingsForBuildTarget(group)) perTarget.CreateDefaultManagerSettingsForBuildTarget(group);
+
+                XRGeneralSettings settings = perTarget.SettingsForBuildTarget(group);
+                if (settings == null || settings.AssignedSettings == null)
                 {
-                    Debug.LogWarning("[ARDuel] XR Management editor types were not found. Enable the ARCore/ARKit loaders by hand if the build has no AR.");
+                    Debug.LogWarning("[ARDuel] Could not create XR settings for " + group + ".");
                     return;
                 }
 
-                MethodInfo getOrCreate = perTargetType.GetMethod("GetOrCreate", BindingFlags.Public | BindingFlags.Static);
-                if (getOrCreate != null)
-                {
-                    try { getOrCreate.Invoke(null, null); }
-                    catch (Exception) { }
-                }
-
-                MethodInfo forTarget = perTargetType.GetMethod("XRGeneralSettingsForBuildTarget", BindingFlags.Public | BindingFlags.Static);
-                if (forTarget == null)
-                {
-                    Debug.LogWarning("[ARDuel] XRGeneralSettingsForBuildTarget was not found.");
-                    return;
-                }
-
-                object generalSettings = forTarget.Invoke(null, new object[] { group });
-                if (generalSettings == null)
-                {
-                    Debug.LogWarning("[ARDuel] No XR settings asset for " + group + ".");
-                    return;
-                }
-
-                PropertyInfo assignedProperty = settingsType.GetProperty("AssignedSettings", BindingFlags.Public | BindingFlags.Instance);
-                if (assignedProperty == null)
-                {
-                    Debug.LogWarning("[ARDuel] XRGeneralSettings.AssignedSettings was not found.");
-                    return;
-                }
-
-                object manager = assignedProperty.GetValue(generalSettings);
-                if (manager == null)
-                {
-                    Type managerType = FindType("UnityEngine.XR.Management.XRManagerSettings");
-                    if (managerType == null) return;
-                    manager = ScriptableObject.CreateInstance(managerType);
-                    if (assignedProperty.CanWrite) assignedProperty.SetValue(generalSettings, manager);
-                }
-
-                MethodInfo assign = storeType.GetMethod("AssignLoader", BindingFlags.Public | BindingFlags.Static);
-                if (assign == null)
-                {
-                    Debug.LogWarning("[ARDuel] XRPackageMetadataStore.AssignLoader was not found.");
-                    return;
-                }
-
-                object result = assign.Invoke(null, new object[] { manager, loaderTypeName, group });
-                bool assigned = result is bool && (bool)result;
+                bool assigned = XRPackageMetadataStore.AssignLoader(settings.AssignedSettings, loaderTypeName, group);
                 Debug.Log("[ARDuel] XR loader " + loaderTypeName + " for " + group + ": " + (assigned ? "enabled" : "NOT enabled"));
             }
             catch (Exception exception)

@@ -35,6 +35,7 @@ namespace ARDuel.Bootstrap
             cameraGo.transform.SetParent(originGo.transform, false);
             origin.camera = camera;
 
+            originGo.AddComponent<ARPlaneManager>();
             originGo.AddComponent<ARRaycastManager>();
             originGo.AddComponent<AROriginPlacer>();
 
