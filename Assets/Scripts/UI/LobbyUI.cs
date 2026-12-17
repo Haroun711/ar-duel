@@ -46,7 +46,7 @@ namespace ARDuel.UI
             placingPanel = UIFactory.Panel(canvas, "PlacingPanel", new Color(0f, 0f, 0f, 0.35f), true, false);
 
             placingText = UIFactory.Label(placingPanel.transform, "Instruction",
-                "Aim the phone at the floor and tap the marker on the ground.\nEvery player must tap the SAME spot.",
+                "AR Duel v" + BuildInfo.Version + "\nAim the phone at the floor and tap the marker on the ground.\nEvery player must tap the SAME spot.",
                 34, TextAnchor.MiddleCenter, Color.white);
             UIFactory.Place((RectTransform)placingText.transform, 0f, 620f, 940f, 220f);
 
@@ -64,7 +64,7 @@ namespace ARDuel.UI
             UIFactory.Place((RectTransform)title.transform, 0f, 640f, 900f, 120f);
 
             Text subtitle = UIFactory.Label(connectPanel.transform, "Subtitle",
-                "Same Wi-Fi network. One phone hosts, the rest join.", 28, TextAnchor.MiddleCenter, new Color(1f, 1f, 1f, 0.8f));
+                "Same Wi-Fi network. One phone hosts, the rest join.  \u00b7  v" + BuildInfo.Version, 28, TextAnchor.MiddleCenter, new Color(1f, 1f, 1f, 0.8f));
             UIFactory.Place((RectTransform)subtitle.transform, 0f, 540f, 900f, 90f);
 
             hostButton = UIFactory.Button(connectPanel.transform, "HostButton", "HOST A GAME", null, new Color(0.2f, 0.55f, 0.3f, 0.95f));

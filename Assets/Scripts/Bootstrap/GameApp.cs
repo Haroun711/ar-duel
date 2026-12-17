@@ -24,6 +24,7 @@ namespace ARDuel.Bootstrap
         public LobbyUI Lobby { get; private set; }
         public HudView Hud { get; private set; }
         public AppPhase Phase { get; private set; }
+        ArStatusOverlay status;
 
         GameObject playerPrefab;
         GameObject sessionPrefab;
@@ -46,9 +47,13 @@ namespace ARDuel.Bootstrap
             ArCamera = SceneFactory.BuildArRig();
             SceneFactory.BuildLighting();
 
-            // Created before the rest of the interface so a failure further down still
-            // leaves a readable line on screen instead of a plain black rectangle.
-            ArStatusOverlay.Create(transform);
+            Canvas canvas = UIFactory.CreateCanvas("UI", 10);
+            canvas.transform.SetParent(transform, false);
+
+            // Created before the rest of the interface, and inside the same canvas that
+            // draws the rest of the text, so a failure further down still leaves a
+            // readable line on screen instead of a plain black rectangle.
+            status = ArStatusOverlay.Create(canvas.transform);
 
             Origin = SceneFactory.BuildSharedOrigin();
             CoverField.Build(Origin.transform);
@@ -64,9 +69,6 @@ namespace ARDuel.Bootstrap
             Lan.Initialize(playerPrefab, sessionPrefab);
             Lan.Connected += HandleConnected;
 
-            Canvas canvas = UIFactory.CreateCanvas("UI", 10);
-            canvas.transform.SetParent(transform, false);
-
             Lobby = gameObject.AddComponent<LobbyUI>();
             Lobby.Build(canvas.transform);
 
@@ -75,6 +77,8 @@ namespace ARDuel.Bootstrap
 
             Phase = AppPhase.Placing;
             Lobby.ShowPlacing();
+
+            if (status != null) status.BringToFront();
 
             if (AROriginPlacer.Instance != null) AROriginPlacer.Instance.OnOriginPlaced += HandleOriginPlaced;
         }

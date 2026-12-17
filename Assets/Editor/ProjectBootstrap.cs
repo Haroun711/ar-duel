@@ -69,11 +69,13 @@ namespace ARDuel.EditorTools
         {
             PlayerSettings.companyName = "Haroun Salem";
             PlayerSettings.productName = "AR Duel";
-            PlayerSettings.bundleVersion = "0.1.0";
+            PlayerSettings.bundleVersion = ARDuel.Core.BuildInfo.Version;
             PlayerSettings.colorSpace = ColorSpace.Linear;
 
             SetApplicationId(BuildTargetGroup.Android, BundleId);
             SetApplicationId(BuildTargetGroup.iOS, BundleId);
+
+            ConfigureKeystore();
 
             PlayerSettings.SetScriptingBackend(BuildTargetGroup.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.SetScriptingBackend(BuildTargetGroup.iOS, ScriptingImplementation.IL2CPP);
@@ -82,7 +84,7 @@ namespace ARDuel.EditorTools
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel24;
             PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
             PlayerSettings.Android.forceInternetPermission = true;
-            PlayerSettings.Android.bundleVersionCode = 1;
+            PlayerSettings.Android.bundleVersionCode = ARDuel.Core.BuildInfo.VersionCode;
 
             // ARCore refuses to build with Vulkan enabled, so Android renders on OpenGL ES 3 only.
             PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
@@ -96,6 +98,32 @@ namespace ARDuel.EditorTools
             PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
             PlayerSettings.allowedAutorotateToLandscapeLeft = true;
             PlayerSettings.allowedAutorotateToLandscapeRight = true;
+        }
+
+        static void ConfigureKeystore()
+        {
+            // Without a stable keystore every cloud build is signed with a fresh throwaway
+            // debug key, and Android then refuses to install the new build over the old one
+            // ("App not installed"). The key comes from the repository secrets.
+            string path = Environment.GetEnvironmentVariable("KEYSTORE_PATH");
+            string pass = Environment.GetEnvironmentVariable("KEYSTORE_PASS");
+            string alias = Environment.GetEnvironmentVariable("KEY_ALIAS");
+            string keyPass = Environment.GetEnvironmentVariable("KEY_PASS");
+
+            if (string.IsNullOrEmpty(path) || string.IsNullOrEmpty(pass) || string.IsNullOrEmpty(alias) ||
+                !File.Exists(path))
+            {
+                PlayerSettings.Android.useCustomKeystore = false;
+                Debug.LogWarning("[ARDuel] No signing keystore found. The APK will not install over a previous build.");
+                return;
+            }
+
+            PlayerSettings.Android.useCustomKeystore = true;
+            PlayerSettings.Android.keystoreName = path;
+            PlayerSettings.Android.keystorePass = pass;
+            PlayerSettings.Android.keyaliasName = alias;
+            PlayerSettings.Android.keyaliasPass = string.IsNullOrEmpty(keyPass) ? pass : keyPass;
+            Debug.Log("[ARDuel] Signing with the project keystore, alias " + alias + ".");
         }
 
         static void SetApplicationId(BuildTargetGroup group, string identifier)

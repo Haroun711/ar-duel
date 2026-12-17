@@ -2,14 +2,17 @@ using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.XR.ARFoundation;
+using ARDuel.Core;
 
 namespace ARDuel.UI
 {
     /// <summary>
-    /// One line of text in the corner that says what the AR session is doing.
-    /// A black screen on its own says nothing: it can mean ARCore is missing, the
-    /// camera permission was refused, the session never started, or something threw.
-    /// This line tells the difference, so a screenshot is enough to diagnose it.
+    /// One line of text at the top of the screen that says which build is running and
+    /// what the AR session is doing. A black screen on its own says nothing: it can mean
+    /// ARCore is missing, the camera permission was refused, the session never started,
+    /// or something threw. This line tells the difference, so a screenshot is enough.
+    /// It lives in the same canvas as the rest of the interface, so it appears whenever
+    /// any other text does.
     /// </summary>
     public class ArStatusOverlay : MonoBehaviour
     {
@@ -19,25 +22,27 @@ namespace ARDuel.UI
         string lastError = "";
         bool installRequested;
 
-        public static ArStatusOverlay Create(Transform parent)
+        public static ArStatusOverlay Create(Transform canvas)
         {
-            Canvas canvas = UIFactory.CreateCanvas("Diagnostics", 90);
-            canvas.transform.SetParent(parent, false);
-
-            Text text = UIFactory.Label(canvas.transform, "AR Status", "", 22, TextAnchor.UpperLeft,
-                new Color(0.75f, 1f, 0.75f, 0.95f));
+            Text text = UIFactory.Label(canvas, "AR Status", "AR Duel v" + BuildInfo.Version + " | AR: starting...",
+                22, TextAnchor.UpperLeft, new Color(0.75f, 1f, 0.75f, 0.95f));
 
             var rect = (RectTransform)text.transform;
             rect.anchorMin = new Vector2(0f, 1f);
             rect.anchorMax = new Vector2(1f, 1f);
             rect.pivot = new Vector2(0.5f, 1f);
-            rect.sizeDelta = new Vector2(-48f, 140f);
+            rect.sizeDelta = new Vector2(-48f, 150f);
             rect.anchoredPosition = new Vector2(0f, -18f);
 
-            text.text = "AR: starting...";
             var overlay = text.gameObject.AddComponent<ArStatusOverlay>();
             overlay.label = text;
             return overlay;
+        }
+
+        /// <summary>Keep the line above the panels that are built after it.</summary>
+        public void BringToFront()
+        {
+            transform.SetAsLastSibling();
         }
 
         void OnEnable()
@@ -76,7 +81,7 @@ namespace ARDuel.UI
                 ? "no camera manager"
                 : (cameraManager.permissionGranted ? "cam ok" : "cam NOT granted");
 
-            string line = "AR: " + state + " | " + ARSession.notTrackingReason + " | " + camera;
+            string line = "AR Duel v" + BuildInfo.Version + " | AR: " + state + " | " + ARSession.notTrackingReason + " | " + camera;
 
             if (state == ARSessionState.Unsupported)
             {
