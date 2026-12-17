@@ -43,10 +43,39 @@ namespace ARDuel.Bootstrap
             return camera;
         }
 
+        /// <summary>
+        /// The built-in pipeline has no default light, so without this the avatars and
+        /// crates render black even when the camera feed is fine.
+        /// </summary>
+        public static void BuildLighting()
+        {
+            var lightGo = new GameObject("Key Light");
+            var light = lightGo.AddComponent<Light>();
+            light.type = LightType.Directional;
+            light.color = new Color(1f, 0.97f, 0.92f);
+            light.intensity = 1.15f;
+            light.shadows = LightShadows.Soft;
+            lightGo.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
+
+            RenderSettings.ambientMode = AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(0.55f, 0.57f, 0.62f);
+            RenderSettings.fog = false;
+        }
+
         public static SharedOrigin BuildSharedOrigin()
         {
             var go = new GameObject("Shared Origin");
             return go.AddComponent<SharedOrigin>();
+        }
+
+        static Shader FindFirst(params string[] names)
+        {
+            for (int i = 0; i < names.Length; i++)
+            {
+                Shader shader = Shader.Find(names[i]);
+                if (shader != null) return shader;
+            }
+            return null;
         }
 
         public static Material MakeLitMaterial(Color color)
@@ -77,16 +106,6 @@ namespace ARDuel.Bootstrap
             if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", color);
             if (material.HasProperty("_Color")) material.SetColor("_Color", color);
             return material;
-        }
-
-        static Shader FindFirst(params string[] names)
-        {
-            for (int i = 0; i < names.Length; i++)
-            {
-                Shader shader = Shader.Find(names[i]);
-                if (shader != null) return shader;
-            }
-            return null;
         }
 
         public static Color TeamColor(int team)

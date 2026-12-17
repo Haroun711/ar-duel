@@ -44,6 +44,12 @@ namespace ARDuel.Bootstrap
             }
 
             ArCamera = SceneFactory.BuildArRig();
+            SceneFactory.BuildLighting();
+
+            // Created before the rest of the interface so a failure further down still
+            // leaves a readable line on screen instead of a plain black rectangle.
+            ArStatusOverlay.Create(transform);
+
             Origin = SceneFactory.BuildSharedOrigin();
             CoverField.Build(Origin.transform);
 
@@ -66,8 +72,6 @@ namespace ARDuel.Bootstrap
 
             Hud = gameObject.AddComponent<HudView>();
             Hud.Build(canvas.transform);
-
-            ArStatusOverlay.Create(transform);
 
             Phase = AppPhase.Placing;
             Lobby.ShowPlacing();
